@@ -17,10 +17,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # GCC 14 / Clang 18 are the minimum the chapters state. GCC 15 /
+          # Clang 19 are the versions Chapters 12-14 were written against.
           - { preset: debug-gcc,     compiler: gcc,   version: 14 }
           - { preset: release-gcc,   compiler: gcc,   version: 14 }
           - { preset: debug-clang,   compiler: clang, version: 18 }
           - { preset: release-clang, compiler: clang, version: 18 }
+          - { preset: debug-gcc,     compiler: gcc,   version: 15 }
+          - { preset: release-gcc,   compiler: gcc,   version: 15 }
+          - { preset: debug-clang,   compiler: clang, version: 19 }
+          - { preset: release-clang, compiler: clang, version: 19 }
 
     name: ${{ matrix.preset }} (${{ matrix.compiler }}-${{ matrix.version }})
 
@@ -40,6 +46,20 @@ jobs:
       - name: Set up GCC ${{ matrix.version }}
         if: matrix.compiler == 'gcc'
         run: |
+          # apt-cache show prints a record for packages that have no installable
+          # candidate, so it cannot tell us whether the runner can actually
+          # install this GCC. Test the candidate version instead.
+          have_candidate() {
+            local c
+            c=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/{print $2}')
+            [ -n "$c" ] && [ "$c" != "(none)" ]
+          }
+          if ! have_candidate gcc-${{ matrix.version }} \
+             || ! have_candidate g++-${{ matrix.version }}; then
+            sudo apt-get install -y software-properties-common
+            sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+            sudo apt-get update
+          fi
           sudo apt-get install -y gcc-${{ matrix.version }} g++-${{ matrix.version }}
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-${{ matrix.version }} 100
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-${{ matrix.version }} 100
@@ -47,10 +67,17 @@ jobs:
       - name: Set up Clang ${{ matrix.version }}
         if: matrix.compiler == 'clang'
         run: |
-          if ! apt-cache show clang-${{ matrix.version }} > /dev/null 2>&1; then
-            wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- ${{ matrix.version }}
-          else
+          # As above: a package record is not the same as an installable
+          # candidate, so check the candidate before trusting apt.
+          have_candidate() {
+            local c
+            c=$(apt-cache policy "$1" 2>/dev/null | awk '/Candidate:/{print $2}')
+            [ -n "$c" ] && [ "$c" != "(none)" ]
+          }
+          if have_candidate clang-${{ matrix.version }}; then
             sudo apt-get install -y clang-${{ matrix.version }}
+          else
+            wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- ${{ matrix.version }}
           fi
           sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-${{ matrix.version }} 100
           sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-${{ matrix.version }} 100
@@ -83,15 +110,16 @@ jobs:
 
       # FetchContent stores stdexec under <binaryDir>/_deps.
       # Caching this directory keeps CI fast across runs.
-      # The key invalidates whenever CMakeLists.txt changes
+      # Two compiler versions share each preset name, so the key names the
+      # compiler too. It invalidates whenever a CMakeLists.txt changes,
       # which is where STDEXEC_GIT_TAG lives.
       - name: Cache stdexec FetchContent
         uses: actions/cache@v4
         with:
           path: .build/${{ matrix.preset }}/_deps
-          key: stdexec-${{ runner.os }}-${{ matrix.preset }}-${{ hashFiles('**/CMakeLists.txt') }}
+          key: stdexec-${{ runner.os }}-${{ matrix.preset }}-${{ matrix.compiler }}-${{ matrix.version }}-${{ hashFiles('**/CMakeLists.txt') }}
           restore-keys: |
-            stdexec-${{ runner.os }}-${{ matrix.preset }}-
+            stdexec-${{ runner.os }}-${{ matrix.preset }}-${{ matrix.compiler }}-${{ matrix.version }}-
 
       - name: Configure
         run: >
