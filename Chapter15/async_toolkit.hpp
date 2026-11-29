@@ -257,16 +257,23 @@ class event {
 // --- spawn(): start a task from ordinary code and get a future for it
 // ---------
 namespace detail {
+// Starts suspended, and spawn() resumes it once the coroutine call has
+// returned. If it started eagerly, a pool thread could resume and finish it
+// while that call was still running, and GCC 15 updates a frame reference
+// count on both sides without synchronization (a data race TSan reports).
 struct detached {
     struct promise_type : promise_base {
         promise_type(
             std::source_location where = std::source_location::current())
             : promise_base(where) {}
-        detached get_return_object() noexcept { return {}; }
-        std::suspend_never initial_suspend() noexcept { return {}; }
+        detached get_return_object() noexcept {
+            return {std::coroutine_handle<promise_type>::from_promise(*this)};
+        }
+        std::suspend_always initial_suspend() noexcept { return {}; }
         std::suspend_never final_suspend() noexcept { return {}; }
         void return_void() noexcept {}
     };
+    std::coroutine_handle<promise_type> start;
 };
 }  // namespace detail
 
@@ -275,7 +282,7 @@ std::future<T> spawn(task<T, M> t) {
     std::promise<T> p;
     auto f = p.get_future();
     trace_context* caller = current;
-    [](task<T, M> t, std::promise<T> p) -> detail::detached {
+    auto d = [](task<T, M> t, std::promise<T> p) -> detail::detached {
         try {
             if constexpr (std::is_void_v<T>) {
                 co_await std::move(t);
@@ -287,6 +294,7 @@ std::future<T> spawn(task<T, M> t) {
             p.set_exception(std::current_exception());
         }
     }(std::move(t), std::move(p));
+    d.start.resume();  // runs the task up to its first suspension
     current = caller;  // the task may have run inline
     return f;
 }
