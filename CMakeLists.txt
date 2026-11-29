@@ -15,6 +15,34 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 
 find_package(Threads REQUIRED)
 
+# GoogleTest and GoogleMock run the Chapter 15 tests. A system install
+# (libgtest-dev and libgmock-dev on Ubuntu 24.04, version 1.14) is found
+# automatically. Otherwise CMake fetches release 1.14.0, the version the chapter
+# was tested with. This block comes before the warning and sanitizer flags
+# below, so a fetched GoogleTest builds with its own flags. To skip the tests
+# (for example, offline):
+#   cmake --preset debug -DFETCH_GTEST=OFF
+option(FETCH_GTEST
+    "Download GoogleTest via FetchContent when no system install is found" ON)
+find_package(GTest CONFIG QUIET)
+if(GTest_FOUND)
+    set(GTEST_AVAILABLE TRUE)
+    message(STATUS "GoogleTest ${GTest_VERSION} found")
+elseif(FETCH_GTEST)
+    include(FetchContent)
+    message(STATUS "Fetching GoogleTest 1.14.0 for the Chapter 15 tests")
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG        v1.14.0)
+    FetchContent_MakeAvailable(googletest)
+    set(GTEST_AVAILABLE TRUE)
+else()
+    set(GTEST_AVAILABLE FALSE)
+    message(STATUS "GoogleTest not available — skipping the Chapter 15 tests")
+endif()
+enable_testing()
+
 # Compiler warnings
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -pedantic)
@@ -130,3 +158,4 @@ add_subdirectory(Chapter08)
 add_subdirectory(Chapter12)
 add_subdirectory(Chapter13)
 add_subdirectory(Chapter14)
+add_subdirectory(Chapter15)

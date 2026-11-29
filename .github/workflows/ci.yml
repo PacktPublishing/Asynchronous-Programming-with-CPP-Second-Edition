@@ -32,6 +32,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
+      # The Chapter 15 tests use GoogleTest and GoogleMock 1.14, the version
+      # Ubuntu 24.04 packages. Without them CMake would fetch the same release.
+      - name: Install GoogleTest
+        run: sudo apt-get install -y libgtest-dev libgmock-dev
+
       - name: Set up GCC ${{ matrix.version }}
         if: matrix.compiler == 'gcc'
         run: |
@@ -96,10 +101,11 @@ jobs:
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
 
-      # The std::execution and Boost.Asio chapters are skipped rather than
-      # failed when stdexec or Boost is missing, so a silent skip would otherwise
-      # leave CI green with nothing built. Assert the binaries actually exist.
-      - name: Verify std::execution and Boost.Asio examples were built
+      # The std::execution, Boost.Asio and GoogleTest chapters are skipped
+      # rather than failed when stdexec, Boost or GoogleTest is missing, so a
+      # silent skip would otherwise leave CI green with nothing built. Assert the
+      # binaries actually exist.
+      - name: Verify std::execution, Boost.Asio and test examples were built
         run: |
           set -euo pipefail
           missing=0
@@ -108,7 +114,10 @@ jobs:
                    bin/Chapter13/13x0{1,2,3,4,5,6,7,8,9}-* \
                    bin/Chapter13/13x1{0,1,2,3,4,5}-* \
                    bin/Chapter14/14x0{1,2,3,4,5,6,7,8,9}-* \
-                   bin/Chapter14/14x1{0,1,2,3,4,5,6,7}-*; do
+                   bin/Chapter14/14x1{0,1,2,3,4,5,6,7}-* \
+                   bin/Chapter15/15x0{1,2,3,4,5,6,7,8,9}-* \
+                   bin/Chapter15/15x1{0,1,2,3,4,5,6,7,8,9}-* \
+                   bin/Chapter15/15x2{0,1,2}-*; do
             if ! compgen -G "$f" > /dev/null; then
               echo "MISSING: $f"; missing=1
             fi
@@ -117,3 +126,15 @@ jobs:
           echo "Chapter12 binaries: $(ls bin/Chapter12 | wc -l)"
           echo "Chapter13 binaries: $(ls bin/Chapter13 | wc -l)"
           echo "Chapter14 binaries: $(ls bin/Chapter14 | wc -l)"
+          echo "Chapter15 binaries: $(ls bin/Chapter15 | wc -l)"
+
+      # The ThreadSanitizer runtimes in GCC 14 and Clang 18 abort with
+      # "unexpected memory mapping" under the 32-bit mmap randomization of the
+      # runner's kernel. 28 bits is the value those runtimes support.
+      - name: Lower ASLR entropy for ThreadSanitizer
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      # Runs the Chapter 15 GoogleTest suites, including the TSan build of
+      # 15x21. DISABLED_ tests demonstrate failures and are skipped by default.
+      - name: Test
+        run: ctest --test-dir .build/${{ matrix.preset }} --output-on-failure --timeout 120
