@@ -90,12 +90,18 @@ cmake --build .
 
 The CI pipeline lives at `.github/workflows/ci.yml` and runs on every push and
 pull request to `main`. It can also be triggered manually via
-`workflow_dispatch`. It builds the project across a matrix of compilers:
+`workflow_dispatch`. It builds the project across a matrix of compilers,
+covering both the minimum versions the chapters state and the versions they
+were written against. When the runner does not ship the requested GCC, the
+workflow adds the `ubuntu-toolchain-r` PPA, and it installs a missing Clang
+from apt.llvm.org:
 
-| Compiler   | Presets                          |
-|------------|----------------------------------|
-| GCC 14     | `debug-gcc`, `release-gcc`       |
-| Clang 18   | `debug-clang`, `release-clang`   |
+| Compiler   | Presets                          | Role            |
+|------------|----------------------------------|-----------------|
+| GCC 14     | `debug-gcc`, `release-gcc`       | stated minimum  |
+| Clang 18   | `debug-clang`, `release-clang`   | stated minimum  |
+| GCC 15     | `debug-gcc`, `release-gcc`       | written against |
+| Clang 19   | `debug-clang`, `release-clang`   | written against |
 
 The workflow installs Ninja, GoogleTest and the requested compiler on Ubuntu
 24.04, builds a cached header install of Boost from `BOOST_VERSION` in the
