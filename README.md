@@ -5,10 +5,13 @@ Source code examples for the book published by Packt Publishing.
 ## Requirements
 
 - **Compiler**: GCC 13+ or Clang 16+ with C++23 support for most chapters.
-  **Chapters 12, 13 and 14 need GCC 14+ or Clang 18+**, because every example
+  **Chapters 12 to 15 need GCC 14+ or Clang 18+**, because every example
   in them uses `<print>`, which reached libstdc++ in GCC 14.
 - **Boost 1.90+** (Asio and Beast, header-only) for the Chapter 14 examples,
   tested with 1.92. See *The Boost.Asio examples (Chapter 14)* below.
+- **GoogleTest and GoogleMock** for the Chapter 15 tests, tested with 1.14.
+  CMake fetches them if no system install is found. See *The debugging and
+  testing examples (Chapter 15)* below.
 - **Build system**: CMake 3.25+, Ninja (recommended)
 - **OS**: Linux (tested on Ubuntu 24.04)
 - **GPU (optional)**: the two Chapter 13 `.cu` examples need an NVIDIA GPU of
@@ -94,10 +97,11 @@ pull request to `main`. It can also be triggered manually via
 | GCC 14     | `debug-gcc`, `release-gcc`       |
 | Clang 18   | `debug-clang`, `release-clang`   |
 
-The workflow installs Ninja and the requested compiler on Ubuntu 24.04, builds a
-cached header install of Boost from `BOOST_VERSION` in the workflow so the
-Chapter 14 examples are actually compiled, then runs `cmake --preset` and
-`cmake --build --preset` for each matrix entry.
+The workflow installs Ninja, GoogleTest and the requested compiler on Ubuntu
+24.04, builds a cached header install of Boost from `BOOST_VERSION` in the
+workflow so the Chapter 14 examples are actually compiled, then runs
+`cmake --preset` and `cmake --build --preset` for each matrix entry. Finally it
+runs the Chapter 15 tests with `ctest`.
 
 To trigger manually from the CLI:
 
@@ -253,3 +257,50 @@ By hand:
 g++ -std=c++23 -I<path-to-boost>/include \
     Chapter14/14x05-http_v1.cpp -o bin/Chapter14/14x05-http_v1
 ```
+
+## The debugging and testing examples (Chapter 15)
+
+Every example in `Chapter15/` builds with plain C++23 and the coroutine
+toolkit in `async_toolkit.hpp`. The `*_test.cpp` files are GoogleTest suites,
+and `15x17` and `15x18` also use GoogleMock. A system install (`libgtest-dev`
+and `libgmock-dev` on Ubuntu 24.04) is found automatically. Otherwise the first
+configure fetches GoogleTest 1.14.0 from GitHub. Configure with
+`-DFETCH_GTEST=OFF` to skip the tests instead. `15x16` and `15x20` run sender
+pipelines, so they also need stdexec, like Chapters 12 to 14.
+
+Run the tests with `ctest` after building:
+
+```bash
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir .build/debug-gcc --output-on-failure
+```
+
+Tests whose names start with `DISABLED_` demonstrate the failures that the
+chapter discusses and are skipped by default. Run one of them directly:
+
+```bash
+bin/Chapter15/15x14-deterministic_race_test --gtest_also_run_disabled_tests
+```
+
+Several examples misbehave on purpose. `15x04` deadlocks and a watchdog exits
+with status 1, and `15x08` leaks its suspended frames. The sanitizer examples
+are also built as separate targets with the sanitizer the chapter uses:
+
+| Target                                 | Sanitizer                 |
+|----------------------------------------|---------------------------|
+| `15x03-racy_aggregator-tsan`           | ThreadSanitizer, `-O1`    |
+| `15x05-dangling_reference-asan`        | AddressSanitizer          |
+| `15x06-signed_overflow-ubsan`          | UndefinedBehaviorSanitizer |
+| `15x21-thread_pool_stress_test-tsan`   | ThreadSanitizer, `-O1`    |
+
+A TSan target is skipped when the whole build uses ASan (`asan-gcc`), and the
+ASan target is skipped under `tsan-gcc`, because the two cannot share a binary.
+If a TSan binary aborts with `unexpected memory mapping`, the kernel's address
+randomization is too strong for the TSan runtime in GCC 14 and Clang 18. Lower
+it with `sudo sysctl -w vm.mmap_rnd_bits=28`.
+
+`15x07` and `15x08` write `trace_clean.json` and `trace_leak.json` to the
+current directory. Open them in <https://ui.perfetto.dev>. `15x09` is meant to
+be inspected in GDB and needs Clang 21 or newer for the coroutine
+suspension-point labels. Its header comment gives the commands.
