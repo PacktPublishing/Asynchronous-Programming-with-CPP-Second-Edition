@@ -5,13 +5,14 @@ Source code examples for the book published by Packt Publishing.
 ## Requirements
 
 - **Compiler**: GCC 13+ or Clang 16+ with C++23 support for most chapters.
-  **Chapters 12 to 15 need GCC 14+ or Clang 18+**, because every example
+  **Chapters 12 to 16 need GCC 14+ or Clang 18+**, because every example
   in them uses `<print>`, which reached libstdc++ in GCC 14.
-- **Boost 1.90+** (Asio and Beast, header-only) for the Chapter 14 examples,
-  tested with 1.92. See *The Boost.Asio examples (Chapter 14)* below.
-- **GoogleTest and GoogleMock** for the Chapter 15 tests, tested with 1.14.
+- **Boost 1.90+** (Asio and Beast, header-only) for the Chapter 14 and 15
+  examples, tested with 1.92. See *The Boost.Asio examples (Chapters 14 and
+  15)* below.
+- **GoogleTest and GoogleMock** for the Chapter 16 tests, tested with 1.14.
   CMake fetches them if no system install is found. See *The debugging and
-  testing examples (Chapter 15)* below.
+  testing examples (Chapter 16)* below.
 - **Build system**: CMake 3.25+, Ninja (recommended)
 - **OS**: Linux (tested on Ubuntu 24.04)
 - **GPU (optional)**: the two Chapter 13 `.cu` examples need an NVIDIA GPU of
@@ -105,9 +106,9 @@ from apt.llvm.org:
 
 The workflow installs Ninja, GoogleTest and the requested compiler on Ubuntu
 24.04, builds a cached header install of Boost from `BOOST_VERSION` in the
-workflow so the Chapter 14 examples are actually compiled, then runs
+workflow so the Chapter 14 and 15 examples are actually compiled, then runs
 `cmake --preset` and `cmake --build --preset` for each matrix entry. Finally it
-runs the Chapter 15 tests with `ctest`.
+runs the Chapter 16 tests with `ctest`.
 
 To trigger manually from the CLI:
 
@@ -231,12 +232,13 @@ nvc++ -std=c++23 -stdpar=gpu -I<path-to-stdexec>/include \
 > stdexec commit. **These two examples are therefore the only ones in this
 > repository that have not been machine-verified.**
 
-## The Boost.Asio examples (Chapter 14)
+## The Boost.Asio examples (Chapters 14 and 15)
 
-Every example in `Chapter14/` needs Boost.Asio, and the HTTP examples also need
-Boost.Beast. Both are header-only. Boost 1.86 supplies the `deferred` default
-completion token and `cancel_after`, but `14x10-http_v3.cpp` uses the
-result-returning `post` added in 1.90, so 1.90 is the floor for the chapter.
+Every example in `Chapter14/` and `Chapter15/` needs Boost.Asio, and the HTTP
+examples also need Boost.Beast. Both are header-only. Boost 1.86 supplies the
+`deferred` default completion token and `cancel_after`, which is all Chapter 14
+needs, but `15x02-http_v3.cpp` uses the result-returning `post` added in 1.90,
+so 1.90 is the floor for the two chapters.
 The examples were tested with 1.92.
 
 A system Boost is found automatically. Ubuntu 24.04 ships 1.83, which is too
@@ -250,11 +252,11 @@ cmake --build --preset debug
 `find_package` accepts the first sufficiently new Boost it finds, and a cached
 `Boost_DIR` in an existing build directory wins over `Boost_ROOT`. Pass
 `Boost_ROOT` on a fresh configure (delete the build directory first). Without a
-suitable Boost, CMake prints a `STATUS` line and skips the chapter.
+suitable Boost, CMake prints a `STATUS` line and skips both chapters.
 
-`14x14` to `14x17` bridge Asio and `std::execution` through `asio_bridge.hpp`,
+`15x06` to `15x09` bridge Asio and `std::execution` through `asio_bridge.hpp`,
 so they also need stdexec, exactly like Chapters 12 and 13. The HTTP service
-examples (`14x05`, `14x06`, `14x10`, `14x13`, `14x16`) listen on port 8080 until
+examples (`14x05`, `14x06`, `15x02`, `15x05`, `15x08`) listen on port 8080 until
 interrupted. The header comment of each one gives a `curl` command to test it.
 
 By hand:
@@ -264,15 +266,15 @@ g++ -std=c++23 -I<path-to-boost>/include \
     Chapter14/14x05-http_v1.cpp -o bin/Chapter14/14x05-http_v1
 ```
 
-## The debugging and testing examples (Chapter 15)
+## The debugging and testing examples (Chapter 16)
 
-Every example in `Chapter15/` builds with plain C++23 and the coroutine
+Every example in `Chapter16/` builds with plain C++23 and the coroutine
 toolkit in `async_toolkit.hpp`. The `*_test.cpp` files are GoogleTest suites,
-and `15x17` and `15x18` also use GoogleMock. A system install (`libgtest-dev`
+and `16x17` and `16x18` also use GoogleMock. A system install (`libgtest-dev`
 and `libgmock-dev` on Ubuntu 24.04) is found automatically. Otherwise the first
 configure fetches GoogleTest 1.14.0 from GitHub. Configure with
-`-DFETCH_GTEST=OFF` to skip the tests instead. `15x16` and `15x20` run sender
-pipelines, so they also need stdexec, like Chapters 12 to 14.
+`-DFETCH_GTEST=OFF` to skip the tests instead. `16x16` and `16x20` run sender
+pipelines, so they also need stdexec, like Chapters 12, 13, and 15.
 
 Run the tests with `ctest` after building:
 
@@ -286,19 +288,19 @@ Tests whose names start with `DISABLED_` demonstrate the failures that the
 chapter discusses and are skipped by default. Run one of them directly:
 
 ```bash
-bin/Chapter15/15x14-deterministic_race_test --gtest_also_run_disabled_tests
+bin/Chapter16/16x14-deterministic_race_test --gtest_also_run_disabled_tests
 ```
 
-Several examples misbehave on purpose. `15x04` deadlocks and a watchdog exits
-with status 1, and `15x08` leaks its suspended frames. The sanitizer examples
+Several examples misbehave on purpose. `16x04` deadlocks and a watchdog exits
+with status 1, and `16x08` leaks its suspended frames. The sanitizer examples
 are also built as separate targets with the sanitizer the chapter uses:
 
 | Target                                 | Sanitizer                 |
 |----------------------------------------|---------------------------|
-| `15x03-racy_aggregator-tsan`           | ThreadSanitizer, `-O1`    |
-| `15x05-dangling_reference-asan`        | AddressSanitizer          |
-| `15x06-signed_overflow-ubsan`          | UndefinedBehaviorSanitizer |
-| `15x21-thread_pool_stress_test-tsan`   | ThreadSanitizer, `-O1`    |
+| `16x03-racy_aggregator-tsan`           | ThreadSanitizer, `-O1`    |
+| `16x05-dangling_reference-asan`        | AddressSanitizer          |
+| `16x06-signed_overflow-ubsan`          | UndefinedBehaviorSanitizer |
+| `16x21-thread_pool_stress_test-tsan`   | ThreadSanitizer, `-O1`    |
 
 A TSan target is skipped when the whole build uses ASan (`asan-gcc`), and the
 ASan target is skipped under `tsan-gcc`, because the two cannot share a binary.
@@ -306,7 +308,7 @@ If a TSan binary aborts with `unexpected memory mapping`, the kernel's address
 randomization is too strong for the TSan runtime in GCC 14 and Clang 18. Lower
 it with `sudo sysctl -w vm.mmap_rnd_bits=28`.
 
-`15x07` and `15x08` write `trace_clean.json` and `trace_leak.json` to the
-current directory. Open them in <https://ui.perfetto.dev>. `15x09` is meant to
+`16x07` and `16x08` write `trace_clean.json` and `trace_leak.json` to the
+current directory. Open them in <https://ui.perfetto.dev>. `16x09` is meant to
 be inspected in GDB and needs Clang 21 or newer for the coroutine
 suspension-point labels. Its header comment gives the commands.

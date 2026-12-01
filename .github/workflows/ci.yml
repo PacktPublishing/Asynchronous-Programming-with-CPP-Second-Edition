@@ -18,7 +18,7 @@ jobs:
       matrix:
         include:
           # GCC 14 / Clang 18 are the minimum the chapters state. GCC 15 /
-          # Clang 19 are the versions Chapters 12-14 were written against.
+          # Clang 19 are the versions Chapters 12-15 were written against.
           - { preset: debug-gcc,     compiler: gcc,   version: 14 }
           - { preset: release-gcc,   compiler: gcc,   version: 14 }
           - { preset: debug-clang,   compiler: clang, version: 18 }
@@ -38,7 +38,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
-      # The Chapter 15 tests use GoogleTest and GoogleMock 1.14, the version
+      # The Chapter 16 tests use GoogleTest and GoogleMock 1.14, the version
       # Ubuntu 24.04 packages. Without them CMake would fetch the same release.
       - name: Install GoogleTest
         run: sudo apt-get install -y libgtest-dev libgmock-dev
@@ -82,10 +82,10 @@ jobs:
           sudo update-alternatives --install /usr/bin/clang clang /usr/bin/clang-${{ matrix.version }} 100
           sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-${{ matrix.version }} 100
 
-      # Chapter 14 needs Boost >= 1.90 (14x10-http_v3.cpp uses the
+      # Chapters 14 and 15 need Boost >= 1.90 (15x02-http_v3.cpp uses the
       # result-returning post added in 1.90). Ubuntu 24.04 ships 1.83, so build
       # a header install from the official archive. Without this step the root
-      # CMakeLists.txt finds no Boost and Chapter14 is skipped silently.
+      # CMakeLists.txt finds no Boost and both Asio chapters are skipped silently.
       - name: Cache Boost
         id: cache-boost
         uses: actions/cache@v4
@@ -141,11 +141,11 @@ jobs:
                    bin/Chapter12/12x0{1,2,3,4,5,6,7,8,9}-* \
                    bin/Chapter13/13x0{1,2,3,4,5,6,7,8,9}-* \
                    bin/Chapter13/13x1{0,1,2,3,4,5}-* \
-                   bin/Chapter14/14x0{1,2,3,4,5,6,7,8,9}-* \
-                   bin/Chapter14/14x1{0,1,2,3,4,5,6,7}-* \
+                   bin/Chapter14/14x0{1,2,3,4,5,6,7,8}-* \
                    bin/Chapter15/15x0{1,2,3,4,5,6,7,8,9}-* \
-                   bin/Chapter15/15x1{0,1,2,3,4,5,6,7,8,9}-* \
-                   bin/Chapter15/15x2{0,1,2}-*; do
+                   bin/Chapter16/16x0{1,2,3,4,5,6,7,8,9}-* \
+                   bin/Chapter16/16x1{0,1,2,3,4,5,6,7,8,9}-* \
+                   bin/Chapter16/16x2{0,1,2}-*; do
             if ! compgen -G "$f" > /dev/null; then
               echo "MISSING: $f"; missing=1
             fi
@@ -155,6 +155,7 @@ jobs:
           echo "Chapter13 binaries: $(ls bin/Chapter13 | wc -l)"
           echo "Chapter14 binaries: $(ls bin/Chapter14 | wc -l)"
           echo "Chapter15 binaries: $(ls bin/Chapter15 | wc -l)"
+          echo "Chapter16 binaries: $(ls bin/Chapter16 | wc -l)"
 
       # The ThreadSanitizer runtimes in GCC 14 and Clang 18 abort with
       # "unexpected memory mapping" under the 32-bit mmap randomization of the
@@ -162,7 +163,7 @@ jobs:
       - name: Lower ASLR entropy for ThreadSanitizer
         run: sudo sysctl -w vm.mmap_rnd_bits=28
 
-      # Runs the Chapter 15 GoogleTest suites, including the TSan build of
-      # 15x21. DISABLED_ tests demonstrate failures and are skipped by default.
+      # Runs the Chapter 16 GoogleTest suites, including the TSan build of
+      # 16x21. DISABLED_ tests demonstrate failures and are skipped by default.
       - name: Test
         run: ctest --test-dir .build/${{ matrix.preset }} --output-on-failure --timeout 120
