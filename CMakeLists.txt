@@ -15,7 +15,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
 
 find_package(Threads REQUIRED)
 
-# GoogleTest and GoogleMock run the Chapter 15 tests. A system install
+# GoogleTest and GoogleMock run the Chapter 16 tests. A system install
 # (libgtest-dev and libgmock-dev on Ubuntu 24.04, version 1.14) is found
 # automatically. Otherwise CMake fetches release 1.14.0, the version the chapter
 # was tested with. This block comes before the warning and sanitizer flags
@@ -30,7 +30,7 @@ if(GTest_FOUND)
     message(STATUS "GoogleTest ${GTest_VERSION} found")
 elseif(FETCH_GTEST)
     include(FetchContent)
-    message(STATUS "Fetching GoogleTest 1.14.0 for the Chapter 15 tests")
+    message(STATUS "Fetching GoogleTest 1.14.0 for the Chapter 16 tests")
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(googletest
         GIT_REPOSITORY https://github.com/google/googletest.git
@@ -39,7 +39,7 @@ elseif(FETCH_GTEST)
     set(GTEST_AVAILABLE TRUE)
 else()
     set(GTEST_AVAILABLE FALSE)
-    message(STATUS "GoogleTest not available — skipping the Chapter 15 tests")
+    message(STATUS "GoogleTest not available — skipping the Chapter 16 tests")
 endif()
 enable_testing()
 
@@ -134,10 +134,11 @@ endif()
 option(ENABLE_NVEXEC_GPU
     "Build the Chapter 13 GPU (nvexec) examples. Requires nvc++/CUDA and a GPU" OFF)
 
-# Boost (Asio and Beast, both header-only) is required by the Chapter 14
-# examples. 1.86 supplies the deferred default completion token and cancel_after,
-# but 14x10-http_v3.cpp uses the result-returning post() added in 1.90, so 1.90
-# is the floor for the chapter as a whole. The examples were validated against
+# Boost (Asio and Beast, both header-only) is required by the Chapter 14 and
+# Chapter 15 examples. 1.86 supplies the deferred default completion token and
+# cancel_after, which is all Chapter 14 needs, but 15x02-http_v3.cpp uses the
+# result-returning post() added in 1.90, so 1.90 is the floor for both Asio
+# chapters. The examples were validated against
 # 1.92. A system Boost is found automatically. To use another installation, point
 # Boost_ROOT at its prefix on a fresh configure, since a cached Boost_DIR in an
 # existing build directory takes precedence over it:
@@ -159,3 +160,4 @@ add_subdirectory(Chapter12)
 add_subdirectory(Chapter13)
 add_subdirectory(Chapter14)
 add_subdirectory(Chapter15)
+add_subdirectory(Chapter16)
